@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ¿Quien pide es administrador? Lo es si existe un documento admins/<su uid>.
+    function isAdmin() {
+      return request.auth != null &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Lista de administradores: cada quien solo puede ver si él mismo está; nadie escribe desde la app.
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, write: if false;
+    }
+
+    match /perfiles/{uid} {
+
+      // Lectura: el dueño ve el suyo, el admin ve todos, el público solo los aprobados.
+      allow get: if (request.auth != null && request.auth.uid == uid)
+                 || isAdmin()
+                 || resource.data.status == 'aprobado';
+      allow list: if isAdmin() || resource.data.status == 'aprobado';
+
+      // Crear: solo tu propio perfil, siempre "pendiente", sin destacar, con datos válidos.
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.status == 'pendiente'
+        && request.resource.data.destacado == false
+        && request.resource.data.aceptoTerminos == true
+        && datosValidos(request.resource.data);
+
+      // Editar (masajista): solo el suyo, no bloqueado, y vuelve a "pendiente" para revisión.
+      allow update: if (
+          request.auth != null
+          && request.auth.uid == uid
+          && resource.data.status != 'bloqueado'
+          && request.resource.data.status == 'pendiente'
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.destacado == resource.data.destacado
+          && request.resource.data.createdAt == resource.data.createdAt
+          && datosValidos(request.resource.data)
+        )
+        // Editar (administrador): puede cambiar cualquier cosa.
+        || isAdmin();
+
+      allow delete: if isAdmin();
+    }
+
+    function datosValidos(d) {
+      return d.keys().hasOnly(['uid','email','nombre','edad','whatsapp','zona','colonia','domicilio','precioClasico','precioMinimo',
+                               'descripcion','servicio1Nombre','servicio1Desc','servicio2Nombre','servicio2Desc','menu','web','menuDigital','masUbicaciones','foto','fotoCuerpo','status','destacado','aceptoTerminos','createdAt','updatedAt'])
+        && d.nombre is string && d.nombre.size() >= 2 && d.nombre.size() <= 60
+        && d.edad is int && d.edad >= 18 && d.edad <= 90
+        && d.whatsapp is string && d.whatsapp.matches('^52[0-9]{10}$')
+        && d.zona is string && d.zona.size() >= 2 && d.zona.size() <= 40
+        && d.colonia is string && d.colonia.size() >= 2 && d.colonia.size() <= 60
+        && d.domicilio is bool
+        && d.precioClasico is int && d.precioClasico > 0 && d.precioClasico <= 99999
+        && d.precioMinimo is int && d.precioMinimo > 0 && d.precioMinimo <= 99999
+        && d.servicio1Nombre is string && d.servicio1Nombre.size() >= 2 && d.servicio1Nombre.size() <= 40
+        && d.servicio1Desc is string && d.servicio1Desc.size() >= 5 && d.servicio1Desc.size() <= 160
+        && (!('servicio2Nombre' in d) || (d.servicio2Nombre is string && d.servicio2Nombre.size() <= 40))
+        && (!('servicio2Desc' in d) || (d.servicio2Desc is string && d.servicio2Desc.size() <= 160))
+        && (!('descripcion' in d) || (d.descripcion is string && d.descripcion.size() <= 600))
+        && (!('web' in d) || (d.web is string && d.web.size() <= 200 && (d.web == '' || d.web.matches('^https://.*'))))
+        && (!('menuDigital' in d) || (d.menuDigital is string && d.menuDigital.size() <= 200 && (d.menuDigital == '' || d.menuDigital.matches('^https://.*'))))
+        && (!('masUbicaciones' in d) || d.masUbicaciones is bool)
+        && d.foto is string && d.foto.matches('^https://.*')
+        && d.fotoCuerpo is string && d.fotoCuerpo.matches('^https://.*');
+    }
+  }
+}
