@@ -1,6 +1,6 @@
 // Service worker de Masajes CDMX: la app abre aunque no haya señal.
 // Si cambias archivos, sube el número de versión para que los celulares se actualicen.
-const VERSION = 'mcdmx-v29';
+const VERSION = 'mcdmx-v30';
 const SHELL = ['./', 'index.html', 'app.js', 'firebase-config.js', 'privacidad.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.png'];
 
 self.addEventListener('install', e => {

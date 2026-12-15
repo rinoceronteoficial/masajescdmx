@@ -153,6 +153,14 @@ async function firebaseBackend() {
 let be, me = null, admin = false, adminFilter = "pendiente";
 let authResolve; const authReady = new Promise(r => authResolve = r);
 
+/* Tarifa fija de la plataforma (igual en todos los perfiles) */
+function tarifaBlock() {
+  const t = el("div", "tarifa");
+  t.append(el("p", "tf-k", "Tarifa Masajes CDMX"), el("p", "tf-p", "Masaje sueco $2,000"));
+  ["Domicilio o consultorio", "Incluye insumos para la sesión", "Tarifa mínima para CDMX"].forEach(x => t.append(el("p", "tf-l", x)));
+  return t;
+}
+
 function profileCard(p) {
   const card = el("article", "profile");
   const full = el("div", "full");
@@ -171,9 +179,8 @@ function profileCard(p) {
   if (p.colonia) row("Consultorio", p.colonia);
   row("A domicilio", p.domicilio ? "Sí" : "No");
   if (typeof p.masUbicaciones === "boolean") row("Más ubicaciones en CDMX", p.masUbicaciones ? "Sí" : "No");
-  if (p.precioClasico) row("Masaje clásico", peso(p.precioClasico));
-  if (p.precioMinimo) row("Precio mínimo", "desde " + peso(p.precioMinimo));
   card.append(dat);
+  card.append(tarifaBlock());
   const srv = serviciosDe(p);
   if (srv.length) {
     card.append(el("p", "svc-t", "Servicios"));
@@ -281,8 +288,8 @@ function profileForm(uid, prof, opts = {}) {
     <label>Alcaldía de tu consultorio<select name="zona"><option value="">Elige…</option>${ZONAS.map(z => `<option>${z}</option>`).join("")}</select></label>
     <label>Colonia de tu consultorio<input type="text" name="colonia" maxlength="60"></label>
     <label>¿Das servicio a domicilio?<select name="domicilio"><option value="">Elige…</option><option value="si">Sí</option><option value="no">No</option></select></label>
-    <label>Precio del masaje clásico (pesos)<input type="number" name="precioClasico" inputmode="numeric" min="0" max="99999" placeholder="Ejemplo: 600"></label>
-    <label>Precio mínimo, desde (pesos)<input type="number" name="precioMinimo" inputmode="numeric" min="0" max="99999" placeholder="Ejemplo: 400"></label>
+    <div class="tarifa"><p class="tf-k">Tarifa fija en tu perfil</p><p class="tf-p">Masaje sueco $2,000</p><p class="tf-l">Domicilio o consultorio</p><p class="tf-l">Incluye insumos para la sesión</p><p class="tf-l">Tarifa mínima para CDMX</p></div>
+    <label class="check"><input type="checkbox" name="aceptoTarifa"><span>Acepto que mi perfil muestre esta tarifa mínima. El precio final se acuerda por WhatsApp con el cliente.</span></label>
     <p class="form-t">Tus servicios (máximo dos tipos de masaje)</p>
     <label>Servicio 1: nombre<input type="text" name="s1n" maxlength="40" placeholder="Masaje relajante"></label>
     <label>Servicio 1: descripción corta<textarea name="s1d" maxlength="160" rows="2" placeholder="En pocas palabras: en qué consiste y para quién es."></textarea></label>
@@ -306,7 +313,7 @@ function profileForm(uid, prof, opts = {}) {
     E.colonia.value = prof.colonia || "";
     E.s1n.value = prof.servicio1Nombre || ""; E.s1d.value = prof.servicio1Desc || ""; E.s2n.value = prof.servicio2Nombre || ""; E.s2d.value = prof.servicio2Desc || "";
     E.edad.value = prof.edad || ""; E.domicilio.value = prof.domicilio === true ? "si" : prof.domicilio === false ? "no" : "";
-    E.precioClasico.value = prof.precioClasico || ""; E.precioMinimo.value = prof.precioMinimo || ""; E.web.value = prof.web || ""; E.menuDigital.value = prof.menuDigital || "";
+    E.web.value = prof.web || ""; E.menuDigital.value = prof.menuDigital || "";
     E.masUbicaciones.value = prof.masUbicaciones === true ? "si" : prof.masUbicaciones === false ? "no" : "";
   }
   const setPrev = (k, url) => { const im = $(`img[data-prev=${k}]`, f); if (url) { im.src = url; im.hidden = false; } };
@@ -318,7 +325,7 @@ function profileForm(uid, prof, opts = {}) {
     ev.preventDefault(); say("");
     const nombre = E.nombre.value.trim(), whatsapp = normWa(E.whatsapp.value), zona = E.zona.value, colonia = E.colonia.value.trim();
     const s1n = E.s1n.value.trim(), s1d = E.s1d.value.trim(), s2n = E.s2n.value.trim(), s2d = E.s2d.value.trim();
-    const edad = parseInt(E.edad.value, 10), precioClasico = parseInt(E.precioClasico.value, 10), precioMinimo = parseInt(E.precioMinimo.value, 10);
+    const edad = parseInt(E.edad.value, 10);
     const normUrl = v => {
       v = v.trim(); if (!v) return "";
       if (/^http:\/\//i.test(v)) v = v.replace(/^http:\/\//i, "https://");
@@ -332,8 +339,7 @@ function profileForm(uid, prof, opts = {}) {
     if (!(edad >= 18 && edad <= 90)) return say("Escribe tu edad (debes ser mayor de 18 años).");
     if (!E.domicilio.value) return say("Indica si das servicio a domicilio.");
     if (!E.masUbicaciones.value) return say("Indica si tienes más ubicaciones en CDMX.");
-    if (!(precioClasico > 0)) return say("Escribe el precio de tu masaje clásico.");
-    if (!(precioMinimo > 0)) return say("Escribe tu precio mínimo.");
+    if (!opts.admin && !E.aceptoTarifa.checked && !(prof && prof.aceptoTarifa)) return say("Marca la casilla para aceptar la tarifa mínima.");
     if (!whatsapp) return say("Escribe tu WhatsApp con 10 dígitos (ejemplo: 55 1234 5678).");
     if (!zona) return say("Elige la alcaldía de tu consultorio.");
     if (colonia.length < 2) return say("Escribe la colonia de tu consultorio.");
@@ -347,7 +353,7 @@ function profileForm(uid, prof, opts = {}) {
       let foto = prof ? prof.foto : "", cuerpo = prof ? prof.fotoCuerpo : "";
       if (f1) foto = await be.uploadImage(uid, "foto", await resizeImage(f1, 800));
       if (f2) cuerpo = await be.uploadImage(uid, "cuerpo", await resizeImage(f2, 1400));
-      await be.saveProfile(uid, { nombre, edad, whatsapp, zona, colonia, domicilio: E.domicilio.value === "si", precioClasico, precioMinimo, servicio1Nombre: s1n, servicio1Desc: s1d, servicio2Nombre: s2n, servicio2Desc: s2d, web, menuDigital, masUbicaciones: E.masUbicaciones.value === "si", foto, fotoCuerpo: cuerpo }, !!opts.admin);
+      await be.saveProfile(uid, { nombre, edad, whatsapp, zona, colonia, domicilio: E.domicilio.value === "si", aceptoTarifa: !!(E.aceptoTarifa.checked || (prof && prof.aceptoTarifa)), servicio1Nombre: s1n, servicio1Desc: s1d, servicio2Nombre: s2n, servicio2Desc: s2d, web, menuDigital, masUbicaciones: E.masUbicaciones.value === "si", foto, fotoCuerpo: cuerpo }, !!opts.admin);
       say(opts.admin ? "Cambios guardados." : "Listo. Tu perfil quedó en revisión.", true);
       if (opts.onSaved) await opts.onSaved();
     } catch (e) { say(errMsg(e)); }
@@ -433,7 +439,7 @@ function adminCard(p) {
   c.append(el("span", "pill " + p.status, p.status + (p.destacado ? " · destacado" : "")));
   if (p.fotoCuerpo) { const full = el("div", "full small"); const im = el("img"); im.src = p.fotoCuerpo; im.alt = ""; full.append(im); c.append(full); }
   serviciosDe(p).forEach(([n, d]) => c.append(el("p", "p-meta", "Servicio: " + n + (d ? " — " + d : ""))));
-  c.append(el("p", "p-meta", "Domicilio: " + (p.domicilio ? "Sí" : "No") + " · Clásico: " + (p.precioClasico ? peso(p.precioClasico) : "—") + " · Mínimo: " + (p.precioMinimo ? peso(p.precioMinimo) : "—")));
+  c.append(el("p", "p-meta", "Domicilio: " + (p.domicilio ? "Sí" : "No") + " · Tarifa: sueco $2,000"));
   if (typeof p.masUbicaciones === "boolean") c.append(el("p", "p-meta", "Más ubicaciones en CDMX: " + (p.masUbicaciones ? "Sí" : "No")));
   if (p.web) c.append(el("p", "p-meta", "Web: " + p.web));
   if (p.menuDigital) c.append(el("p", "p-meta", "Menú digital: " + p.menuDigital));
