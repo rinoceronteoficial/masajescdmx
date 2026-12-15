@@ -156,8 +156,8 @@ let authResolve; const authReady = new Promise(r => authResolve = r);
 /* Tarifa fija de la plataforma (igual en todos los perfiles) */
 function tarifaBlock() {
   const t = el("div", "tarifa");
-  t.append(el("p", "tf-k", "Tarifa Masajes CDMX"), el("p", "tf-p", "Masaje sueco $2,000"));
-  ["Domicilio o consultorio", "Incluye insumos para la sesión", "Tarifa mínima para CDMX"].forEach(x => t.append(el("p", "tf-l", x)));
+  t.append(el("p", "tf-k", "Tarifa mínima"), el("p", "tf-p", "Masaje sueco desde $2,000"));
+  ["Domicilio o consultorio", "Incluye insumos para la sesión", "Tarifa mínima para CDMX", "Otros servicios: tarifa mayor"].forEach(x => t.append(el("p", "tf-l", x)));
   return t;
 }
 
@@ -288,7 +288,7 @@ function profileForm(uid, prof, opts = {}) {
     <label>Alcaldía de tu consultorio<select name="zona"><option value="">Elige…</option>${ZONAS.map(z => `<option>${z}</option>`).join("")}</select></label>
     <label>Colonia de tu consultorio<input type="text" name="colonia" maxlength="60"></label>
     <label>¿Das servicio a domicilio?<select name="domicilio"><option value="">Elige…</option><option value="si">Sí</option><option value="no">No</option></select></label>
-    <div class="tarifa"><p class="tf-k">Tarifa fija en tu perfil</p><p class="tf-p">Masaje sueco $2,000</p><p class="tf-l">Domicilio o consultorio</p><p class="tf-l">Incluye insumos para la sesión</p><p class="tf-l">Tarifa mínima para CDMX</p></div>
+    <div class="tarifa"><p class="tf-k">Tarifa mínima en tu perfil</p><p class="tf-p">Masaje sueco desde $2,000</p><p class="tf-l">Domicilio o consultorio</p><p class="tf-l">Incluye insumos para la sesión</p><p class="tf-l">Tarifa mínima para CDMX</p><p class="tf-l">Otros servicios: tarifa mayor</p></div>
     <label class="check"><input type="checkbox" name="aceptoTarifa"><span>Acepto que mi perfil muestre esta tarifa mínima. El precio final se acuerda por WhatsApp con el cliente.</span></label>
     <p class="form-t">Tus servicios (máximo dos tipos de masaje)</p>
     <label>Servicio 1: nombre<input type="text" name="s1n" maxlength="40" placeholder="Masaje relajante"></label>
@@ -439,7 +439,7 @@ function adminCard(p) {
   c.append(el("span", "pill " + p.status, p.status + (p.destacado ? " · destacado" : "")));
   if (p.fotoCuerpo) { const full = el("div", "full small"); const im = el("img"); im.src = p.fotoCuerpo; im.alt = ""; full.append(im); c.append(full); }
   serviciosDe(p).forEach(([n, d]) => c.append(el("p", "p-meta", "Servicio: " + n + (d ? " — " + d : ""))));
-  c.append(el("p", "p-meta", "Domicilio: " + (p.domicilio ? "Sí" : "No") + " · Tarifa: sueco $2,000"));
+  c.append(el("p", "p-meta", "Domicilio: " + (p.domicilio ? "Sí" : "No") + " · Tarifa mínima: sueco $2,000"));
   if (typeof p.masUbicaciones === "boolean") c.append(el("p", "p-meta", "Más ubicaciones en CDMX: " + (p.masUbicaciones ? "Sí" : "No")));
   if (p.web) c.append(el("p", "p-meta", "Web: " + p.web));
   if (p.menuDigital) c.append(el("p", "p-meta", "Menú digital: " + p.menuDigital));
