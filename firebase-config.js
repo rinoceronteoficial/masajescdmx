@@ -6,12 +6,12 @@
       Los copias de Firebase: Configuración del proyecto > Tus apps > Configuración (ver LEEME-FIREBASE.md, paso 5).
       Mientras diga "PEGA_AQUI", la app funciona en MODO DEMOSTRACIÓN (nada se guarda de verdad). */
 window.MCDMX_FIREBASE = {
-  apiKey: "PEGA_AQUI",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: ""
+  apiKey: "AIzaSyCpLcqnHw4w-kI-XBwQV_s2Tb8GsjlqzqI",
+  authDomain: "masajes-cdmx-app.firebaseapp.com",
+  projectId: "masajes-cdmx-app",
+  storageBucket: "masajes-cdmx-app.firebasestorage.app",
+  messagingSenderId: "1076974601190",
+  appId: "1:1076974601190:web:e272956427656276ad8c27"
 };
 
 /* 2) Ajustes del sitio */
