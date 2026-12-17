@@ -209,7 +209,10 @@ ul.perks b{color:var(--gold)}
 @keyframes adPulse{0%,100%{transform:none}50%{transform:scale(1.015);box-shadow:0 8px 22px rgba(255,60,70,.35),inset 0 1px 0 #fff,inset 0 -2px 0 rgba(60,75,110,.35)}}
 @keyframes adShine{0%,55%{left:-45%}85%,100%{left:125%}}
 /* ===== Cuentas, formularios y panel ===== */
-.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.duo.uno{grid-template-columns:1fr}.duo .wa2{margin-top:0;padding:13px 8px;font-size:.82rem}
+.duo{display:grid;grid-template-columns:1fr;gap:10px;margin-top:10px}.duo .wa2{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;text-decoration:none;padding:13px;border-radius:14px;position:relative;overflow:hidden;
+  background:linear-gradient(180deg,#fff7d6 0%,#ffe08a 18%,#c9922a 42%,#8a5a12 52%,#e7b54a 68%,#fff0b8 86%,#b07a1e 100%);color:#2a1a00;font:800 1rem var(--sans);text-shadow:0 1px 0 rgba(255,240,190,.7);
+  border:1px solid #fff0b8;box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -2px 4px rgba(90,55,5,.45),0 8px 22px rgba(255,190,70,.25)}
+.wa2::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.7),transparent);transform:skewX(-20deg);animation:shine 3.4s ease-in-out infinite;pointer-events:none}
 .wa2{display:block;margin-top:10px;text-align:center;text-decoration:none;padding:13px;border-radius:14px;border:1px solid rgba(130,205,235,.6);background:linear-gradient(135deg,rgba(32,150,190,.28),rgba(24,90,170,.24));color:#e8f6ff;font:700 .92rem var(--sans)}
 .form input[type=url]{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(2,11,52,.85);color:var(--ink);font:400 1rem var(--sans)}
 .srv{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0;background:rgba(2,11,52,.5)}
@@ -277,8 +280,8 @@ footer p{margin:6px 0}
 #install{display:none;margin:18px auto 0}
 .ticker,.eyebrow,.sub,footer p,.empty{text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.7)}
 .ticker{color:#e6ecff}
-.credit{display:inline-block;text-align:center;line-height:1.5;margin-top:10px;padding:8px 18px;border-radius:16px;border:1px solid rgba(255,209,102,.55);background:rgba(0,0,0,.45);text-decoration:none;font:600 .78rem Montserrat,system-ui,sans-serif;letter-spacing:.04em;color:#f3ead0}
-.credit b{display:block;font-size:1.05em;font-family:"Cinzel","Lora",Georgia,serif;font-weight:900;letter-spacing:.06em;background:linear-gradient(180deg,#fffbe8 0%,#ffeeb0 16%,#f7cf68 34%,#c48a24 50%,#8a5810 56%,#e3b04a 68%,#fff0bd 84%,#c9922e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 #5a3804)}
+.credit{display:inline-block;text-align:center;line-height:1.5;margin-top:10px;padding:4px 8px;text-decoration:none;font:700 .86rem Montserrat,system-ui,sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 1px 3px #000,0 0 10px #000}
+.credit b{display:block;font-size:1.15em;font-family:"Cinzel","Lora",Georgia,serif;font-weight:900;letter-spacing:.06em;background:linear-gradient(180deg,#fffbe8 0%,#ffeeb0 16%,#f7cf68 34%,#c48a24 50%,#8a5810 56%,#e3b04a 68%,#fff0bd 84%,#c9922e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 #5a3804) drop-shadow(0 2px 4px #000)}
 </style>
 </head>
 <body>
@@ -344,7 +347,7 @@ footer p{margin:6px 0}
     <p>Servicios de masaje terapéutico y bienestar · Solo mayores de 18 años</p>
     <p><a href="privacidad.html">Política de privacidad</a></p>
     <p>© 2026 Masajes CDMX</p>
-    <p><a class="credit" href="https://tecnoavanzcommunications.vercel.app" target="_blank" rel="noopener">Trabajo realizado por <b>TECNO AVANZ COMMUNICATIONS</b></a></p>
+    <p><a class="credit" href="https://tecnoavanzcommunications.vercel.app" target="_blank" rel="noopener">Esta app fue hecha por <b>TECNO AVANZ COMMUNICATIONS</b></a></p>
   </footer>
 </main>
 

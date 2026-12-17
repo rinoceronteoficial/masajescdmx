@@ -238,9 +238,9 @@ function profileCard(p) {
   a.href = waLink(p.whatsapp, "Hola, vi tu perfil en Masajes CDMX y me gustaría información.");
   a.target = "_blank"; a.rel = "noopener";
   card.append(a);
-  const botones = [[p.web, "Sitio web", "🌐"], [p.menuDigital, "Menú digital", "📋"]].filter(([u]) => u && /^https:\/\//.test(u));
+  const botones = [[p.web, "Ver mi página web", "🌐"], [p.menuDigital, "Ver mi menú digital", "📋"]].filter(([u]) => u && /^https:\/\//.test(u));
   if (botones.length) {
-    const duo = el("div", "duo" + (botones.length === 1 ? " uno" : ""));
+    const duo = el("div", "duo");
     botones.forEach(([u, t, i]) => {
       const w = el("a", "wa2"); w.href = u; w.target = "_blank"; w.rel = "noopener noreferrer";
       w.append(el("span", null, i), document.createTextNode(" " + t)); duo.append(w);
