@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.tecnoavanz.masajescdmx",
+    "sha256_cert_fingerprints": ["25:4B:95:28:4A:07:2C:7C:99:DE:ED:5A:44:B8:25:F3:4D:83:2F:97:6B:D2:47:3C:BD:6F:F9:FC:B9:F3:D9:43"]
+  }
+}]
