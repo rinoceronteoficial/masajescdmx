@@ -29,7 +29,7 @@ const ERRORES = {
 const errMsg = e => ERRORES[e && e.code] || (e && e.code && String(e.code).startsWith("auth/") ? "No se pudo completar. Revisa tus datos." : (e && e.message) || "Ocurrió un error. Intenta de nuevo.");
 
 function applyT3() {
-  $$("h1,h2,h3,.card b,.p-name").forEach(e => { e.classList.add("t3"); e.dataset.text = e.textContent; });
+  $$("h2,h3,.card b,.p-name").forEach(e => { e.classList.add("t3"); e.dataset.text = e.textContent; });
 }
 
 /* ---------- WhatsApp: solo 10 dígitos, se guarda con 52 ---------- */
@@ -59,7 +59,7 @@ async function resizeImage(file, max) {
    BACKEND DE DEMOSTRACIÓN (en memoria, sin Firebase)
    ===================================================================== */
 function demoBackend() {
-  const users = new Map(), profiles = new Map(), subs = [];
+  const users = new Map(), profiles = new Map(), subs = [], reports = [];
   let cur = null;
   const emit = () => subs.forEach(f => f(cur));
   return {
@@ -90,7 +90,10 @@ function demoBackend() {
     async adminList() { return [...profiles.values()]; },
     async adminSetStatus(uid, s) { const p = profiles.get(uid); if (p) p.status = s; },
     async adminSetFeatured(uid, v) { const p = profiles.get(uid); if (p) p.destacado = v; },
-    async adminDelete(uid) { profiles.delete(uid); }
+    async adminDelete(uid) { profiles.delete(uid); },
+    async report(r) { reports.push({ ...r, id: "r" + Date.now(), createdAt: Date.now() }); },
+    async adminReports() { return reports.slice(); },
+    async adminDeleteReport(id) { const i = reports.findIndex(r => r.id === id); if (i >= 0) reports.splice(i, 1); }
   };
 }
 
@@ -143,7 +146,10 @@ async function firebaseBackend() {
       const p = await this.getProfile(uid);
       await F.deleteDoc(docOf(uid));
       for (const u of [p && p.foto, p && p.fotoCuerpo]) { if (u) { try { await S.deleteObject(S.ref(st, u)); } catch (e) {} } }
-    }
+    },
+    async report(r) { await F.addDoc(F.collection(db, "reportes"), { ...r, createdAt: F.serverTimestamp() }); },
+    async adminReports() { return (await F.getDocs(F.collection(db, "reportes"))).docs.map(d => ({ ...d.data(), id: d.id })); },
+    async adminDeleteReport(id) { await F.deleteDoc(F.doc(db, "reportes", id)); }
   };
 }
 
@@ -159,6 +165,48 @@ function tarifaBlock() {
   t.append(el("p", "tf-k", "Tarifa mínima"), el("p", "tf-p", "Masaje sueco desde $2,000"));
   ["Domicilio o consultorio", "Incluye insumos para la sesión", "Tarifa mínima para CDMX", "Otros servicios: tarifa mayor"].forEach(x => t.append(el("p", "tf-l", x)));
   return t;
+}
+
+/* ---------- Ocultar y reportar perfiles (reglas de Google Play) ---------- */
+const HID_KEY = "mcdmx-ocultos";
+const getHidden = () => { try { return JSON.parse(localStorage.getItem(HID_KEY) || "[]"); } catch (e) { return []; } };
+const setHidden = a => { try { localStorage.setItem(HID_KEY, JSON.stringify(a)); } catch (e) {} };
+let showHidden = false;
+const MOTIVOS = ["Contenido sexual o inapropiado", "Fotos falsas o de otra persona", "Datos falsos o engañosos", "Posible menor de edad", "Otro motivo"];
+
+function safetyRow(p) {
+  const wrap = el("div", "safety");
+  const row = el("div", "s-row");
+  const bRep = el("button", "s-btn", "⚑ Reportar perfil"); bRep.type = "button";
+  const hidden = getHidden().includes(p.uid);
+  const bHide = el("button", "s-btn", hidden ? "Mostrar perfil" : "Ocultar perfil"); bHide.type = "button";
+  row.append(bRep, bHide); wrap.append(row);
+  bHide.addEventListener("click", () => {
+    const h = getHidden(), i = h.indexOf(p.uid);
+    if (i >= 0) h.splice(i, 1); else h.push(p.uid);
+    setHidden(h); loadCatalog();
+  });
+  bRep.addEventListener("click", () => {
+    if ($(".rep", wrap)) { $(".rep", wrap).remove(); return; }
+    const f = el("form", "form rep"); f.noValidate = true;
+    f.innerHTML = `<p class="form-t">Reportar este perfil</p>
+      <label>Motivo<select name="motivo"><option value="">Elige…</option>${MOTIVOS.map(m => `<option>${m}</option>`).join("")}</select></label>
+      <label>Detalles (opcional)<textarea name="detalle" maxlength="300" rows="2"></textarea></label>
+      <button class="wa" type="submit">Enviar reporte</button><p class="msg" role="alert"></p>`;
+    const msg = $(".msg", f);
+    f.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      const motivo = f.elements.motivo.value, detalle = f.elements.detalle.value.trim().slice(0, 300);
+      if (!motivo) { msg.textContent = "Elige un motivo."; return; }
+      const b = $("button", f); b.disabled = true;
+      try {
+        await be.report({ perfilUid: p.uid, perfilNombre: (p.nombre || "").slice(0, 60), motivo, detalle });
+        f.replaceChildren(el("p", "msg ok", "Gracias. Revisaremos este perfil lo antes posible."));
+      } catch (e) { msg.textContent = errMsg(e); b.disabled = false; }
+    });
+    wrap.append(f);
+  });
+  return wrap;
 }
 
 function profileCard(p) {
@@ -199,6 +247,7 @@ function profileCard(p) {
     });
     card.append(duo);
   }
+  card.append(safetyRow(p));
   card.append(adBlock());
   return card;
 }
@@ -211,6 +260,14 @@ async function loadCatalog() {
   catch (e) { box.replaceChildren(el("div", "empty", "No se pudo cargar el catálogo. Revisa tu conexión e intenta de nuevo.")); return; }
   items.sort((a, b) => (b.destacado ? 1 : 0) - (a.destacado ? 1 : 0) || tsMs(b.updatedAt) - tsMs(a.updatedAt));
   box.replaceChildren();
+  const hid = getHidden(), nHid = items.filter(p => hid.includes(p.uid)).length;
+  if (nHid) {
+    const t = el("button", "chip", showHidden ? "Esconder perfiles ocultos" : "Ver perfiles ocultos (" + nHid + ")"); t.type = "button";
+    t.addEventListener("click", () => { showHidden = !showHidden; loadCatalog(); });
+    box.append(t);
+    if (!showHidden) items = items.filter(p => !hid.includes(p.uid));
+  }
+  if (!items.length && nHid) { box.append(el("div", "empty", "Ocultaste todos los perfiles. Toca el botón de arriba para verlos.")); return; }
   if (!items.length) {
     const e = el("div", "empty", "Aún no hay masajistas publicados. ");
     const a = el("a", null, "Sé el primero en unirte"); a.href = "#cuenta"; e.append(a);
@@ -240,7 +297,7 @@ function authPanel() {
     <form class="form" id="fUp" novalidate>
       <label>Correo<input type="email" name="email" autocomplete="email" required></label>
       <label>Contraseña (mínimo 6 caracteres)<input type="password" name="pass" autocomplete="new-password" required></label>
-      <label class="check"><input type="checkbox" name="terms"><span>Soy hombre mayor de 18 años y masajista independiente. Las fotos que subo son mías. Acepto que mi nombre, fotos y WhatsApp se publiquen cuando mi perfil sea aprobado, que Masajes CDMX no se hace responsable de los acuerdos ni pagos entre usuarios, y la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+      <label class="check"><input type="checkbox" name="terms"><span>Soy hombre mayor de 18 años y masajista independiente. Las fotos que subo son mías, profesionales y con ropa. Ofrezco solo masaje terapéutico, sin ningún servicio sexual. Acepto que mi nombre, fotos y WhatsApp se publiquen cuando mi perfil sea aprobado, que Masajes CDMX no se hace responsable de los acuerdos ni pagos entre usuarios, y la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
       <button class="wa" type="submit">Crear cuenta</button>
     </form>
     <form class="form" id="fIn" hidden novalidate>
@@ -301,6 +358,7 @@ function profileForm(uid, prof, opts = {}) {
       <label>Tu página web (opcional)<input type="url" name="web" inputmode="url" maxlength="200" placeholder="https://tupagina.com"></label>
       <label>Mi menú digital (opcional)<input type="url" name="menuDigital" inputmode="url" maxlength="200" placeholder="https://tumenu.com"></label>
     </div>
+    <div class="reglas"><p class="form-t">Reglas para tus fotos</p><ul><li>Fotos reales tuyas y recientes.</li><li>Con ropa: uniforme, filipina, playera o ropa de trabajo.</li><li>Sin desnudos, ropa interior ni poses sugerentes.</li><li>Imagen profesional: masaje terapéutico únicamente.</li></ul><p>Si no se cumplen, el perfil se rechaza o se bloquea.</p></div>
     <div class="up round"><img alt="" data-prev="foto" hidden><label>Foto de perfil (tu rostro)<input type="file" name="foto" accept="image/*"></label></div>
     <div class="up"><img alt="" data-prev="fotoCuerpo" hidden><label>Foto de cuerpo completo (vertical)<input type="file" name="fotoCuerpo" accept="image/*"></label></div>
     <button class="wa" type="submit"></button>
@@ -412,17 +470,33 @@ async function renderAdmin() {
   const body = $("#adminBody"); body.replaceChildren();
   if (!me) { const e = el("div", "empty", "Entra con tu cuenta de administrador. "); const a = el("a", null, "Ir a entrar"); a.href = "#cuenta"; e.append(a); body.append(e); return; }
   if (!admin) { body.append(el("div", "empty", "Esta sección es solo para administradores.")); return; }
-  let all; try { all = await be.adminList(); } catch (e) { body.append(el("p", "msg", errMsg(e))); return; }
+  let all, reps = []; try { all = await be.adminList(); reps = await be.adminReports(); } catch (e) { body.append(el("p", "msg", errMsg(e))); return; }
   all.sort((a, b) => tsMs(b.updatedAt) - tsMs(a.updatedAt));
   const cnt = s => all.filter(p => p.status === s).length;
   const chips = el("div", "chips");
-  [["pendiente", "Pendientes"], ["aprobado", "Aprobados"], ["rechazado", "Rechazados"], ["bloqueado", "Bloqueados"], ["todos", "Todos"]].forEach(([k, t]) => {
-    const c = el("button", "chip", t + " (" + (k === "todos" ? all.length : cnt(k)) + ")"); c.type = "button";
+  [["reportes", "Reportes"], ["pendiente", "Pendientes"], ["aprobado", "Aprobados"], ["rechazado", "Rechazados"], ["bloqueado", "Bloqueados"], ["todos", "Todos"]].forEach(([k, t]) => {
+    const c = el("button", "chip", t + " (" + (k === "todos" ? all.length : k === "reportes" ? reps.length : cnt(k)) + ")"); c.type = "button";
     c.setAttribute("aria-pressed", String(adminFilter === k));
     c.addEventListener("click", () => { adminFilter = k; renderAdmin(); });
     chips.append(c);
   });
   body.append(chips);
+  if (adminFilter === "reportes") {
+    if (!reps.length) body.append(el("div", "empty", "No hay reportes."));
+    reps.sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).forEach(r => {
+      const c = el("article", "profile");
+      const perf = all.find(p => p.uid === r.perfilUid);
+      c.append(el("p", "a-name", r.perfilNombre || "(perfil)"), el("span", "pill bloqueado", r.motivo));
+      if (r.detalle) c.append(el("p", "p-meta", r.detalle));
+      c.append(el("p", "p-meta", perf ? "Estado del perfil: " + perf.status : "El perfil ya no existe."));
+      const acts = el("div", "acts");
+      const act = (txt, cls, fn) => { const b = el("button", cls, txt); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { await fn(); await renderAdmin(); } catch (e) { alert(errMsg(e)); b.disabled = false; } }); acts.append(b); };
+      if (perf && perf.status !== "bloqueado") act("Bloquear perfil", "bad", () => be.adminSetStatus(perf.uid, "bloqueado"));
+      act("Marcar revisado", "ok", () => be.adminDeleteReport(r.id));
+      c.append(acts); body.append(c);
+    });
+    return;
+  }
   const list = all.filter(p => adminFilter === "todos" || p.status === adminFilter);
   if (!list.length) body.append(el("div", "empty", "No hay perfiles en esta lista."));
   list.forEach(p => body.append(adminCard(p)));
@@ -481,6 +555,23 @@ document.addEventListener("click", e => {
   if (g === "hub") { if (location.hash) location.hash = ""; else route(); } else location.hash = g;
 });
 addEventListener("hashchange", route);
+
+/* ---------- Título dorado con movimiento ---------- */
+  (function goldTitle(){
+    const t = document.getElementById("goldT"); if (!t) return; let n = 0;
+    t.dataset.text.split("|").forEach(line => {
+      const row = document.createElement("span"); row.className = "row";
+      [...line].forEach(c => {
+        const ch = document.createElement("span"); ch.className = "ch" + (c === " " ? " sp" : ""); ch.style.setProperty("--i", n++);
+        if (c !== " ") { ch.dataset.c = c; const b = document.createElement("b"); b.textContent = c; b.dataset.c = c; ch.append(b); }
+        row.append(ch);
+      });
+      t.append(row);
+    });
+    [[8,22,"2.0s"],[62,12,"2.9s"],[96,30,"3.6s"],[40,78,"4.4s"],[78,70,"5.1s"]].forEach(([l,tp,d]) => {
+      const sp = document.createElement("i"); sp.className = "spark"; sp.style.left = l + "%"; sp.style.top = tp + "%"; sp.style.animationDelay = d; t.append(sp);
+    });
+  })();
 
 /* ---------- Arranque ---------- */
 async function start() {

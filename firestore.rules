@@ -29,6 +29,7 @@ service cloud.firestore {
         && request.resource.data.status == 'pendiente'
         && request.resource.data.destacado == false
         && request.resource.data.aceptoTerminos == true
+        && request.resource.data.aceptoTarifa == true
         && datosValidos(request.resource.data);
 
       // Editar (masajista): solo el suyo, no bloqueado, y vuelve a "pendiente" para revisión.
@@ -48,8 +49,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Reportes: cualquier visitante puede enviar uno; solo el administrador los lee y borra.
+    match /reportes/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['perfilUid','perfilNombre','motivo','detalle','createdAt'])
+        && request.resource.data.perfilUid is string && request.resource.data.perfilUid.size() <= 128
+        && request.resource.data.perfilNombre is string && request.resource.data.perfilNombre.size() <= 60
+        && request.resource.data.motivo is string && request.resource.data.motivo.size() <= 60
+        && request.resource.data.detalle is string && request.resource.data.detalle.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+
     function datosValidos(d) {
-      return d.keys().hasOnly(['uid','email','nombre','edad','whatsapp','zona','colonia','domicilio','precioClasico','precioMinimo',
+      return d.keys().hasOnly(['uid','email','nombre','edad','whatsapp','zona','colonia','domicilio','aceptoTarifa','precioClasico','precioMinimo',
                                'descripcion','servicio1Nombre','servicio1Desc','servicio2Nombre','servicio2Desc','menu','web','menuDigital','masUbicaciones','foto','fotoCuerpo','status','destacado','aceptoTerminos','createdAt','updatedAt'])
         && d.nombre is string && d.nombre.size() >= 2 && d.nombre.size() <= 60
         && d.edad is int && d.edad >= 18 && d.edad <= 90
@@ -57,8 +70,7 @@ service cloud.firestore {
         && d.zona is string && d.zona.size() >= 2 && d.zona.size() <= 40
         && d.colonia is string && d.colonia.size() >= 2 && d.colonia.size() <= 60
         && d.domicilio is bool
-        && d.precioClasico is int && d.precioClasico > 0 && d.precioClasico <= 99999
-        && d.precioMinimo is int && d.precioMinimo > 0 && d.precioMinimo <= 99999
+        && (!('aceptoTarifa' in d) || d.aceptoTarifa is bool)
         && d.servicio1Nombre is string && d.servicio1Nombre.size() >= 2 && d.servicio1Nombre.size() <= 40
         && d.servicio1Desc is string && d.servicio1Desc.size() >= 5 && d.servicio1Desc.size() <= 160
         && (!('servicio2Nombre' in d) || (d.servicio2Nombre is string && d.servicio2Nombre.size() <= 40))
